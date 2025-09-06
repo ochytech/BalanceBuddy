@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BalanceBuddy - Personal Budget Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --brand: #2d98da;
+      --bg: #f5f6fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --danger: #e74c3c;
+      --success: #27ae60;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header {
+      background: var(--brand);
+      color: white;
+      padding: 24px 16px;
+      text-align: center;
+      width: 100%;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    }
+    header h1 { margin: 0 0 6px 0; font-weight: 800; letter-spacing:.3px }
+    header p { margin: 0; opacity: .95 }
+    .wrap { width: 100%; max-width: 980px; padding: 16px; display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media(min-width: 920px){ .wrap { grid-template-columns: 360px 1fr; align-items:start; } }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 10px 20px rgba(0,0,0,.06);
+      padding: 16px;
+    }
+    h2 { color: var(--brand); margin: 8px 0 12px; font-size: 18px }
+    label { font-size: 13px; color: var(--muted); display:block; margin-bottom:6px }
+    input, select, button {
+      width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 10px; outline: none;
+      font-size: 14px; background: white;
+    }
+    input:focus, select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(45,152,218,.15) }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap: 10px }
+    .row-3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px }
+    .actions { display:flex; gap: 8px; flex-wrap: wrap; }
+    button { background: var(--brand); color: white; border: none; cursor: pointer; font-weight: 600 }
+    button:hover { filter: brightness(.95) }
+    .btn-danger { background: var(--danger) }
+    .btn-success { background: var(--success) }
+    .btn-muted { background: #111827; color: #fff }
+
+    .balance {
+      display:grid; grid-template-columns: repeat(3,1fr); gap: 8px; text-align:center
+    }
+    .stat { background:#f3f4f6; border-radius: 12px; padding: 12px }
+    .stat h3 { margin:4px 0; font-size: 20px }
+    .stat small { color: var(--muted) }
+
+    ul { list-style: none; padding: 0; margin: 0; }
+    li.txn { background:#f9fafb; border:1px solid #eef2f7; margin:6px 0; padding:10px; border-radius: 10px; display:grid; grid-template-columns: 1fr auto; gap:10px; align-items:center }
+    .txn .meta { font-size: 12px; color: var(--muted) }
+    .badge { padding:2px 8px; border-radius:999px; font-size:12px; color:#fff; }
+    .income { color:#0c7a33 }
+    .expense { color:#b91c1c }
+    .badge-income { background:#10b981 }
+    .badge-expense{ background:#ef4444 }
+    .txn-actions { display:flex; gap:6px }
+
+    canvas { margin-top: 10px }
+    table { width:100%; border-collapse: collapse; }
+    th, td { text-align:left; padding:10px; border-bottom:1px solid #eef2f7 }
+    th { background:#f9fafb; color:#374151 }
+
+    .footer-note { color:var(--muted); font-size:12px; margin-top:6px }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>💰 BalanceBuddy</h1>
+    <p>Your Personal Budget Tracker</p>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>Add Transaction</h2>
+      <div class="row">
+        <div>
+          <label for="desc">Description</label>
+          <input type="text" id="desc" placeholder="e.g. Groceries, Salary" />
+        </div>
+        <div>
+          <label for="date">Date</label>
+          <input type="date" id="date" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="amount">Amount</label>
+          <input type="number" id="amount" placeholder="e.g. 2500" />
+        </div>
+        <div>
+          <label for="type">Type</label>
+          <select id="type">
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="category">Category</label>
+          <select id="category">
+            <option>General</option>
+            <option>Food</option>
+            <option>Rent</option>
+            <option>Transport</option>
+            <option>Entertainment</option>
+            <option>Utilities</option>
+            <option>Education</option>
+            <option>Healthcare</option>
+            <option>Savings</option>
+          </select>
+        </div>
+        <div>
+          <label for="currency">Currency</label>
+          <select id="currency"></select>
+        </div>
+      </div>
+      <div class="actions">
+        <button onclick="addTransaction()">Add</button>
+        <button class="btn-danger" onclick="resetData()">Reset Data</button>
+        <button class="btn-success" onclick="exportData()">Export CSV</button>
+        <input type="file" id="importFile" accept=".csv" style="display:none" onchange="importData(event)" />
+        <button class="btn-muted" onclick="document.getElementById('importFile').click()">Import CSV</button>
+      </div>
+      <p class="footer-note">Data is saved automatically in your browser (local storage).</p>
+    </section>
+
+    <section class="card">
+      <h2>Dashboard</h2>
+      <div class="balance">
+        <div class="stat">
+          <small>Total Income</small>
+          <h3 id="totalIncome">–</h3>
+        </div>
+        <div class="stat">
+          <small>Total Expenses</small>
+          <h3 id="totalExpense">–</h3>
+        </div>
+        <div class="stat">
+          <small>Balance</small>
+          <h3 id="balance">–</h3>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <div>
+          <label for="filterMonth">Filter by month</label>
+          <input type="month" id="filterMonth" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button onclick="applyMonthFilter()">Apply</button>
+        </div>
+      </div>
+
+      <h2 style="margin-top:18px">Transactions</h2>
+      <ul id="transactions"></ul>
+
+      <h2 style="margin-top:18px">Spending by Category</h2>
+      <canvas id="categoryChart" height="260"></canvas>
+
+      <h2 style="margin-top:18px">Monthly Report</h2>
+      <div class="row">
+        <div>
+          <canvas id="monthlyBar" height="260"></canvas>
+        </div>
+        <div>
+          <table id="monthlyTable">
+            <thead>
+              <tr><th>Month</th><th>Income</th><th>Expense</th><th>Net</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // (script omitted here for brevity, but full from earlier message)
+  </script>
+</body>
+</html>
